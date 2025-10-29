@@ -5,6 +5,7 @@ import {
   ScopedVars,
   TimeRange,
   getDefaultRelativeTimeRange,
+  getNextRefId,
   rangeUtil,
 } from '@grafana/data';
 import { PromQuery } from '@grafana/prometheus';
@@ -535,9 +536,11 @@ export const getDefaultRecordingRulesQueries = (
     },
   ];
 };
-const getDefaultExpressions = (...refIds: [string, string]): AlertQuery[] => {
+const getDefaultExpressions = (...refIds: [string, string] | [string, string, string]): AlertQuery[] => {
   const refOne = refIds[0];
   const refTwo = refIds[1];
+  // If a third parameter is provided, use it as the source query refId, otherwise default to 'A'
+  const sourceRefId = refIds.length === 3 ? refIds[2] : 'A';
 
   const reduceExpression: ExpressionQuery = {
     refId: refIds[0],
@@ -566,7 +569,7 @@ const getDefaultExpressions = (...refIds: [string, string]): AlertQuery[] => {
       },
     ],
     reducer: 'last',
-    expression: 'A',
+    expression: sourceRefId,
   };
 
   const thresholdExpression: ExpressionQuery = {
@@ -602,13 +605,13 @@ const getDefaultExpressions = (...refIds: [string, string]): AlertQuery[] => {
     {
       refId: refOne,
       datasourceUid: ExpressionDatasourceUID,
-      queryType: '',
+      queryType: 'expression',
       model: reduceExpression,
     },
     {
       refId: refTwo,
       datasourceUid: ExpressionDatasourceUID,
-      queryType: '',
+      queryType: 'expression',
       model: thresholdExpression,
     },
   ];
@@ -735,6 +738,17 @@ export const panelToRuleFormValues = async (
     return undefined;
   }
 
+  // Add default expression queries if they don't exist
+  if (!queries.find((query) => query.datasourceUid === ExpressionDatasourceUID)) {
+    // Get the last data query's refId to use as the source for the reduce expression
+    const lastDataQueryRefId = queries[queries.length - 1].refId;
+    const reduceRefId = getNextRefId(queries);
+    const queriesWithReduce = [...queries, { refId: reduceRefId, datasourceUid: '', queryType: '', model: {} }];
+    const thresholdRefId = getNextRefId(queriesWithReduce);
+    const expressions = getDefaultExpressions(reduceRefId, thresholdRefId, lastDataQueryRefId);
+    queries.push(...expressions);
+  }
+
   const { folderTitle, folderUid } = dashboard.meta;
   const folder =
     folderUid && folderTitle
@@ -750,8 +764,7 @@ export const panelToRuleFormValues = async (
     folder,
     queries,
     name: panel.title,
-    // Condition left empty - expressions will be created in the alert rule form under advanced options
-    condition: '',
+    condition: queries[queries.length - 1].refId,
     annotations: [
       {
         key: Annotation.dashboardUID,
@@ -797,6 +810,17 @@ export const scenesPanelToRuleFormValues = async (vizPanel: VizPanel): Promise<P
     return undefined;
   }
 
+  // Add default expression queries if they don't exist
+  if (!grafanaQueries.find((query) => query.datasourceUid === ExpressionDatasourceUID)) {
+    // Get the last data query's refId to use as the source for the reduce expression
+    const lastDataQueryRefId = grafanaQueries[grafanaQueries.length - 1].refId;
+    const reduceRefId = getNextRefId(grafanaQueries);
+    const queriesWithReduce = [...grafanaQueries, { refId: reduceRefId, datasourceUid: '', queryType: '', model: {} }];
+    const thresholdRefId = getNextRefId(queriesWithReduce);
+    const expressions = getDefaultExpressions(reduceRefId, thresholdRefId, lastDataQueryRefId);
+    grafanaQueries.push(...expressions);
+  }
+
   const { folderTitle, folderUid } = dashboard.state.meta;
 
   const folder =
@@ -813,8 +837,7 @@ export const scenesPanelToRuleFormValues = async (vizPanel: VizPanel): Promise<P
     folder,
     queries: grafanaQueries,
     name: vizPanel.state.title,
-    // Condition left empty - expressions will be created in the alert rule form under advanced options
-    condition: '',
+    condition: grafanaQueries[grafanaQueries.length - 1].refId,
     annotations: [
       {
         key: Annotation.dashboardUID,
