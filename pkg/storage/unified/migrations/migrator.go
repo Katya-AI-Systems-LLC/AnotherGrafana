@@ -8,6 +8,7 @@ import (
 	"github.com/grafana/grafana/pkg/infra/log"
 	"github.com/grafana/grafana/pkg/registry/apis/dashboard/legacy"
 	"github.com/grafana/grafana/pkg/services/sqlstore/migrator"
+	"github.com/grafana/grafana/pkg/storage/unified/resource"
 	"github.com/grafana/grafana/pkg/storage/unified/resourcepb"
 	"github.com/grafana/grafana/pkg/util/xorm"
 	"k8s.io/apimachinery/pkg/runtime/schema"
@@ -20,12 +21,12 @@ type StorageMigrator interface {
 
 type unifiedStorageMigrator struct {
 	migrator        legacy.LegacyMigrator
-	bulkStoreClient resourcepb.BulkStoreClient
+	bulkStoreClient resource.ResourceClient
 	resources       []schema.GroupResource
 	log             log.Logger
 }
 
-func newUnifiedStorageMigrator(migrator legacy.LegacyMigrator, bulkStoreClient resourcepb.BulkStoreClient, resources []schema.GroupResource, logPrefix string) StorageMigrator {
+func newUnifiedStorageMigrator(migrator legacy.LegacyMigrator, bulkStoreClient resource.ResourceClient, resources []schema.GroupResource, logPrefix string) StorageMigrator {
 	return &unifiedStorageMigrator{
 		migrator:        migrator,
 		bulkStoreClient: bulkStoreClient,

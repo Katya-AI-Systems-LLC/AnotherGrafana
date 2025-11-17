@@ -6,7 +6,7 @@ import (
 
 	"github.com/grafana/grafana/pkg/registry/apis/dashboard/legacy"
 	"github.com/grafana/grafana/pkg/services/sqlstore/migrator"
-	"github.com/grafana/grafana/pkg/storage/unified/resourcepb"
+	"github.com/grafana/grafana/pkg/storage/unified/resource"
 	"github.com/grafana/grafana/pkg/util/xorm"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )
@@ -19,7 +19,7 @@ const (
 type dashboardAndFolderMigration struct {
 	migrator.MigrationBase
 	legacyMigrator  legacy.LegacyMigrator
-	bulkStoreClient resourcepb.BulkStoreClient
+	bulkStoreClient resource.ResourceClient
 }
 
 var _ migrator.CodeMigration = (*dashboardAndFolderMigration)(nil)
