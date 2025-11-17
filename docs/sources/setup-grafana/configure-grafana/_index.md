@@ -2824,13 +2824,15 @@ For more information about Grafana Enterprise, refer to [Grafana Enterprise](../
 
 ### `[feature_toggles]`
 
-#### `enable`
+Use this section to enable or disable individual feature toggles. Define each toggle with the syntax `toggleName = true|false`. Values that you set directly on toggle names always take precedence.
 
-Keys of features to enable, separated by space.
+#### `FEATURE_TOGGLE_NAME = true|false`
 
-#### `FEATURE_TOGGLE_NAME = false`
+Set each feature toggle to `true` to enable it or `false` to disable it. This syntax is preferred and remains supported long term. Some feature toggles are on by default, so set the toggle to `false` to disable that default behavior, for example, `exploreMixedDatasource = false`.
 
-Some feature toggles for stable features are on by default. Use this setting to disable an on-by-default feature toggle with the name FEATURE_TOGGLE_NAME, for example, `exploreMixedDatasource = false`.
+#### `enable` (deprecated)
+
+Keys of features to enable, separated by spaces. This legacy list is deprecated and will be removed in a future major release. Convert existing configurations to individual toggle entries so you continue receiving updates automatically.
 
 <hr>
 
