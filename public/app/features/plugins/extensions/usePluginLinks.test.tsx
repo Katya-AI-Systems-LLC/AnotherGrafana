@@ -218,6 +218,51 @@ describe('usePluginLinks()', () => {
     expect(result.current.links[1].title).toBe('2');
   });
 
+  it('should update link properties using the provided SYNC configure() function', () => {
+    const context = { foo: 'bar' };
+    let { result, rerender } = renderHook(() => usePluginLinks({ extensionPointId, context }), { wrapper });
+
+    // Add extensions to the registry
+    act(() => {
+      registries.addedLinksRegistry.register({
+        pluginId,
+        configs: [
+          {
+            targets: extensionPointId,
+            title: 'Original Title',
+            description: 'Original Description',
+            path: `/a/${pluginId}/original`,
+            icon: 'heart',
+            category: 'original-category',
+            // @ts-ignore
+            configure: (context: { foo: 'bar' }) => {
+              return {
+                title: `Title: ${context.foo}`,
+                description: 'Updated Description',
+                path: 'updated/path',
+                icon: 'star',
+                category: 'updated-category',
+              };
+            },
+          },
+        ],
+      });
+    });
+
+    // Check if the hook returns the new extensions
+    rerender();
+
+    expect(result.current.links.length).toBe(1);
+    expect(result.current.links[0].title).toBe('Title: bar');
+    expect(result.current.links[0].description).toBe('Updated Description');
+    // We are adding link tracking parameters to the link when updating via the `configure()` function
+    expect(result.current.links[0].path).toBe(
+      `updated/path?uel_pid=${pluginId}&uel_epid=${encodeURIComponent(extensionPointId)}`
+    );
+    expect(result.current.links[0].icon).toBe('star');
+    expect(result.current.links[0].category).toBe('updated-category');
+  });
+
   it('should not validate the extension point meta-info in production mode', () => {
     // Empty list of extension points in the plugin meta (from plugin.json)
     wrapper = ({ children }: { children: React.ReactNode }) => (
