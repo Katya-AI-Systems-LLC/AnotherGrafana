@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/grafana/authlib/types"
+	"github.com/grafana/grafana/pkg/apimachinery/identity"
 	"github.com/grafana/grafana/pkg/registry/apis/dashboard/legacy"
 	"github.com/grafana/grafana/pkg/services/sqlstore/migrator"
 	"github.com/grafana/grafana/pkg/storage/unified/resource"
@@ -13,7 +15,7 @@ import (
 
 const (
 	FoldersAndDashboardsMigrationID = "folders and dashboards migration"
-	CodeMigrationSQL                = "code migration"
+	UnifiedStorageDataMigrationSQL  = "unified storage data migration"
 )
 
 type dashboardAndFolderMigration struct {
@@ -26,7 +28,7 @@ var _ migrator.CodeMigration = (*dashboardAndFolderMigration)(nil)
 
 // SQL implements migrator.Migration interface. Returns a description string.
 func (sp *dashboardAndFolderMigration) SQL(dialect migrator.Dialect) string {
-	return CodeMigrationSQL
+	return UnifiedStorageDataMigrationSQL
 }
 
 func (sp *dashboardAndFolderMigration) Exec(sess *xorm.Session, mg *migrator.Migrator) error {
@@ -52,13 +54,25 @@ func (sp *dashboardAndFolderMigration) Exec(sess *xorm.Session, mg *migrator.Mig
 		return fmt.Errorf("failed to get organizations: %w", err)
 	}
 
+	if len(orgs) == 0 {
+		logger.Info("No organizations found to migrate, skipping migration")
+		return nil
+	}
+
 	logger.Info("Starting migration for all organizations", "org_count", len(orgs))
 
 	for _, org := range orgs {
-		namespace := fmt.Sprintf("org-%d", org.ID)
+		if org.ID <= 0 {
+			logger.Warn("Skipping invalid organization", "org_id", org.ID, "org_name", org.Name)
+			continue
+		}
+		namespace := types.OrgNamespaceFormatter(org.ID)
 		logger.Info("Migrating organization", "org_id", org.ID, "org_name", org.Name, "namespace", namespace)
 
-		if err := storageMigrator.executeMigration(ctx, sess, mg, namespace); err != nil {
+		// Create a service identity context for this namespace to authenticate with unified storage
+		migrationCtx, _ := identity.WithServiceIdentityForSingleNamespace(ctx, namespace)
+
+		if err := storageMigrator.executeMigration(migrationCtx, sess, mg, namespace); err != nil {
 			logger.Error("migration failed for organization", "org_id", org.ID, "org_name", org.Name, "error", err)
 			return fmt.Errorf("migration failed for org %d (%s): %w", org.ID, org.Name, err)
 		}
@@ -71,13 +85,13 @@ func (sp *dashboardAndFolderMigration) Exec(sess *xorm.Session, mg *migrator.Mig
 }
 
 type orgInfo struct {
-	ID   int64
-	Name string
+	ID   int64  `xorm:"id"`
+	Name string `xorm:"name"`
 }
 
 func (sp *dashboardAndFolderMigration) getAllOrgs(sess *xorm.Session) ([]orgInfo, error) {
 	var orgs []orgInfo
-	err := sess.Table("org").Cols("id", "name").Find(&orgs)
+	err := sess.Table("org").Where("id > 0").Cols("id", "name").Find(&orgs)
 	if err != nil {
 		return nil, err
 	}

@@ -67,7 +67,8 @@ func RegisterMigrations(
 	ctx, span := tracer.Start(context.Background(), "storage.unified.RegisterMigrations")
 	defer span.End()
 	logger := log.New("storage.unified.migrations")
-	mg := migrator.NewScopedMigrator(sqlStore.GetEngine(), cfg, "unified-storage")
+	mg := migrator.NewScopedMigrator(sqlStore.GetEngine(), cfg, "unified_storage")
+	mg.AddCreateMigration()
 
 	if err := prometheus.Register(mg); err != nil {
 		logger.Warn("Failed to register migrator metrics", "error", err)
@@ -79,7 +80,6 @@ func RegisterMigrations(
 	// Run all registered migrations (blocking)
 	sec := cfg.Raw.Section("database")
 	if err := mg.RunMigrations(ctx, sec.Key("migration_locking").MustBool(true), sec.Key("locking_attempt_timeout_sec").MustInt()); err != nil {
-		logger.Error("Unified storage data migration failed", "error", err)
 		return fmt.Errorf("unified storage data migration failed: %w", err)
 	}
 
