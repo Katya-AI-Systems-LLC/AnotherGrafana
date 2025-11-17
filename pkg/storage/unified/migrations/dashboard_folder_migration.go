@@ -79,8 +79,6 @@ func (sp *dashboardAndFolderMigration) Exec(sess *xorm.Session, mg *migrator.Mig
 	}
 
 	logger.Info("Migration completed successfully for all organizations", "org_count", len(orgs))
-	logger.Info("IMPORTANT: After verifying the migration, update your configuration to enable Mode 5 (unified storage only)")
-	logger.Info("Set dualWriterMode=5 for dashboard.grafana.app and folder.grafana.app resources in your configuration")
 	return nil
 }
 
