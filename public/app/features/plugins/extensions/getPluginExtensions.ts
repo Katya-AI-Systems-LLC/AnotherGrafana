@@ -1,5 +1,5 @@
 import { isString } from 'lodash';
-import { combineLatest, filter, map, Observable } from 'rxjs';
+import { combineLatest, filter, from, map, mergeMap, Observable } from 'rxjs';
 
 import {
   PluginExtensionTypes,
@@ -15,7 +15,7 @@ import { AddedLinkRegistryItem } from './registry/AddedLinksRegistry';
 import { RegistryType } from './registry/Registry';
 import { pluginExtensionRegistries } from './registry/setup';
 import type { PluginExtensionRegistries } from './registry/types';
-import { GetExtensions, GetExtensionsOptions, GetPluginExtensions } from './types';
+import { GetExtensions, GetExtensionsOptions, GetExtensionsSync, GetPluginExtensions } from './types';
 import {
   getReadOnlyProxy,
   generateExtensionId,
@@ -36,18 +36,22 @@ import {
 
 export const getObservablePluginExtensions = (
   options: Omit<GetExtensionsOptions, 'addedComponentsRegistry' | 'addedLinksRegistry'>
-): Observable<ReturnType<GetExtensions>> => {
+): Observable<ReturnType<GetExtensionsSync>> => {
   return combineLatest([
     pluginExtensionRegistries.addedComponentsRegistry.asObservable(),
     pluginExtensionRegistries.addedLinksRegistry.asObservable(),
   ]).pipe(
     filter(([components, links]) => Boolean(components) && Boolean(links)), // filter out uninitialized registries
-    map(([components, links]) =>
-      getPluginExtensions({
-        ...options,
-        addedComponentsRegistry: components,
-        addedLinksRegistry: links,
-      })
+    // Handle getPluginExtensions as a promise by switching to from + mergeMap
+    // (rather than map), so the observable emits actual resolved extension values
+    mergeMap(([components, links]) =>
+      from(
+        getPluginExtensions({
+          ...options,
+          addedComponentsRegistry: components,
+          addedLinksRegistry: links,
+        })
+      )
     )
   );
 };
@@ -82,7 +86,7 @@ export function createPluginExtensionsGetter(registries: PluginExtensionRegistri
 }
 
 // Returns with a list of plugin extensions for the given extension point
-export const getPluginExtensions: GetExtensions = ({
+export const getPluginExtensions: GetExtensions = async ({
   context,
   extensionPointId,
   limitPerPlugin,
@@ -115,7 +119,7 @@ export const getPluginExtensions: GetExtensions = ({
         onClick: typeof addedLink.onClick,
       });
       // Run the configure() function with the current context, and apply the ovverides
-      const overrides = getLinkExtensionOverrides(pluginId, addedLink, linkLog, frozenContext);
+      const overrides = await getLinkExtensionOverrides(pluginId, addedLink, linkLog, frozenContext);
 
       // configure() returned an `undefined` -> hide the extension
       if (addedLink.configure && overrides === undefined) {
