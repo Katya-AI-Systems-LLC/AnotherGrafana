@@ -1,0 +1,52 @@
+{
+  "author": "Grafana Labs",
+  "license": "Apache-2.0",
+  "name": "@grafana/openapi",
+  "version": "12.4.0-pre",
+  "description": "Grafana OpenApi Library",
+  "keywords": [
+    "grafana",
+    "openapi",
+    "typescript"
+  ],
+  "sideEffects": false,
+  "repository": {
+    "type": "git",
+    "url": "git+http://github.com/grafana/grafana.git",
+    "directory": "packages/grafana-openapi"
+  },
+  "exports": {
+    "./api/*": {
+      "import": "./dist/api/*.json",
+      "require": "./dist/api/*.json"
+    },
+    "./apis/*": {
+      "import": "./dist/apis/*.json",
+      "require": "./dist/apis/*.json"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    "dist",
+    "./README.md",
+    "./CHANGELOG.md",
+    "LICENSE_APACHE2"
+  ],
+  "scripts": {
+    "build": "yarn clean && yarn createfolders && yarn generate && yarn copyfiles && yarn bundle",
+    "bundle": "cp ./src/apis/* ./dist/apis && cp ./src/api/* ./dist/api",
+    "clean": "rm -rf ./dist && rm -f package.tgz",
+    "copyfiles": "cp ../../data/openapi/* ./dist/apis && cp ../../public/openapi3.json ./dist/api",
+    "createfolders": "mkdir dist && mkdir dist/api && mkdir dist/apis",
+    "generate": "cd ../../ && make all-openapi3-gen",
+    "typecheck": "",
+    "prepack": "",
+    "postpack": ""
+  },
+  "engines": {
+    "node": ">= 22"
+  },
+  "packageManager": "yarn@4.11.0"
+}
