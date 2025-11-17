@@ -6,6 +6,7 @@ import { useAsync } from 'react-use';
 import {
   type PluginExtensionEventHelpers,
   type PluginExtensionOpenModalOptions,
+  type IconName,
   isDateTime,
   dateTime,
   PluginContextProvider,
@@ -32,7 +33,7 @@ import { RestrictedGrafanaApisProvider } from '../components/restrictedGrafanaAp
 import { ExtensionErrorBoundary } from './ExtensionErrorBoundary';
 import { ExtensionsLog, log as baseLog } from './logs/log';
 import { AddedLinkRegistryItem } from './registry/AddedLinksRegistry';
-import { assertIsNotPromise, assertStringProps, isPromise } from './validators';
+import { assertStringProps, isPromise } from './validators';
 
 export function handleErrorsInFn(fn: Function, errorMessagePrefix = '') {
   return (...args: unknown[]) => {
@@ -458,14 +459,23 @@ export function createExtensionSubMenu(extensions: PluginExtensionLink[]): Panel
   return subMenu;
 }
 
-export function getLinkExtensionOverrides(
+export async function getLinkExtensionOverrides(
   pluginId: string,
   config: AddedLinkRegistryItem,
   log: ExtensionsLog,
   context?: object
-) {
+): Promise<
+  | {
+      title: string;
+      description?: string;
+      path?: string;
+      icon?: IconName;
+      category?: string;
+    }
+  | undefined
+> {
   try {
-    const overrides = config.configure?.(context);
+    const overrides = await config.configure?.(context);
 
     // Hiding the extension
     if (overrides === undefined) {
@@ -480,11 +490,6 @@ export function getLinkExtensionOverrides(
       category = config.category,
       ...rest
     } = overrides;
-
-    assertIsNotPromise(
-      overrides,
-      `The configure() function for "${config.title}" returned a promise, skipping updates.`
-    );
 
     assertStringProps({ title, description }, ['title', 'description']);
 
