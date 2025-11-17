@@ -18,8 +18,6 @@ import (
 	"github.com/grafana/grafana/pkg/services/pluginsintegration/pluginerrs"
 )
 
-const concurrencyLimit = 32
-
 type Loader struct {
 	cfg          *pluginsCfg.PluginManagementCfg
 	discovery    discovery.Discoverer
