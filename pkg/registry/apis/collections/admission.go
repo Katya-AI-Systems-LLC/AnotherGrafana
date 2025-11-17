@@ -1,4 +1,4 @@
-package preferences
+package collections
 
 import (
 	"context"
@@ -6,7 +6,7 @@ import (
 
 	"k8s.io/apiserver/pkg/admission"
 
-	preferences "github.com/grafana/grafana/apps/preferences/pkg/apis/preferences/v1alpha1"
+	collections "github.com/grafana/grafana/apps/collections/pkg/apis/collections/v1alpha1"
 )
 
 func (b *APIBuilder) Mutate(ctx context.Context, a admission.Attributes, o admission.ObjectInterfaces) (err error) {
@@ -24,7 +24,7 @@ func (b *APIBuilder) Mutate(ctx context.Context, a admission.Attributes, o admis
 
 	switch a.GetResource().Resource {
 	case "stars":
-		stars, ok := obj.(*preferences.Stars)
+		stars, ok := obj.(*collections.Stars)
 		if !ok {
 			return fmt.Errorf("expected stars object: (%T)", obj)
 		}

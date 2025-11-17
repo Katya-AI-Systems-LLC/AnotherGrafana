@@ -1,4 +1,4 @@
-package preferences
+package collections
 
 import (
 	"context"
@@ -8,7 +8,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 
 	authlib "github.com/grafana/authlib/types"
-	preferences "github.com/grafana/grafana/apps/preferences/pkg/apis/preferences/v1alpha1"
+	collections "github.com/grafana/grafana/apps/collections/pkg/apis/collections/v1alpha1"
 	"github.com/grafana/grafana/pkg/apimachinery/identity"
 	grafanarest "github.com/grafana/grafana/pkg/apiserver/rest"
 )
@@ -32,12 +32,12 @@ func (s *starStorage) List(ctx context.Context, options *internalversion.ListOpt
 
 	// Get the single user stars
 	case authlib.TypeUser:
-		stars := &preferences.StarsList{}
+		stars := &collections.StarsList{}
 		obj, _ := s.Get(ctx, "user-"+user.GetIdentifier(), &v1.GetOptions{})
 		if obj != nil {
-			s, ok := obj.(*preferences.Stars)
+			s, ok := obj.(*collections.Stars)
 			if ok {
-				stars.Items = []preferences.Stars{*s}
+				stars.Items = []collections.Stars{*s}
 			}
 		}
 		return stars, nil

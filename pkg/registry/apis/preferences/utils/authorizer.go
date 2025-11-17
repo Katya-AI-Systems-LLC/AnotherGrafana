@@ -1,4 +1,4 @@
-package preferences
+package utils
 
 import (
 	"context"
@@ -9,16 +9,15 @@ import (
 	"github.com/grafana/authlib/authz"
 	"github.com/grafana/grafana-app-sdk/logging"
 	"github.com/grafana/grafana/pkg/apimachinery/identity"
-	"github.com/grafana/grafana/pkg/registry/apis/preferences/utils"
 )
 
-type authorizeFromName struct {
-	teams    utils.TeamService
-	oknames  []string
-	resource map[string][]utils.ResourceOwner // may include unknown
+type AuthorizeFromName struct {
+	Teams    TeamService
+	OKNames  []string
+	Resource map[string][]ResourceOwner // may include unknown
 }
 
-func (a *authorizeFromName) Authorize(ctx context.Context, attr authorizer.Attributes) (authorizer.Decision, string, error) {
+func (a *AuthorizeFromName) Authorize(ctx context.Context, attr authorizer.Attributes) (authorizer.Decision, string, error) {
 	user, err := identity.GetRequester(ctx)
 	if err != nil || user == nil {
 		return authorizer.DecisionDeny, "valid user is required", err
@@ -28,7 +27,7 @@ func (a *authorizeFromName) Authorize(ctx context.Context, attr authorizer.Attri
 		return authorizer.DecisionNoOpinion, "", nil
 	}
 
-	owners, ok := a.resource[attr.GetResource()]
+	owners, ok := a.Resource[attr.GetResource()]
 	if !ok {
 		return authorizer.DecisionDeny, "missing resource name", nil
 	}
@@ -55,17 +54,17 @@ func (a *authorizeFromName) Authorize(ctx context.Context, attr authorizer.Attri
 	}
 
 	// the pseudo sub-resource
-	if a.oknames != nil && slices.Contains(a.oknames, attr.GetName()) {
+	if a.OKNames != nil && slices.Contains(a.OKNames, attr.GetName()) {
 		return authorizer.DecisionAllow, "", nil
 	}
 
-	info, _ := utils.ParseOwnerFromName(attr.GetName())
+	info, _ := ParseOwnerFromName(attr.GetName())
 	if !slices.Contains(owners, info.Owner) {
 		return authorizer.DecisionDeny, "unsupported owner type", nil
 	}
 
 	switch info.Owner {
-	case utils.NamespaceResourceOwner:
+	case NamespaceResourceOwner:
 		if attr.IsReadOnly() {
 			// Everyone can see the namespace
 			return authorizer.DecisionAllow, "", nil
@@ -75,17 +74,17 @@ func (a *authorizeFromName) Authorize(ctx context.Context, attr authorizer.Attri
 		}
 		return authorizer.DecisionDeny, "must be an org admin to edit", nil
 
-	case utils.UserResourceOwner:
+	case UserResourceOwner:
 		if user.GetIdentifier() == info.Identifier {
 			return authorizer.DecisionAllow, "", nil
 		}
 		return authorizer.DecisionDeny, "your are not the owner of the resource", nil
 
-	case utils.TeamResourceOwner:
-		if a.teams == nil {
+	case TeamResourceOwner:
+		if a.Teams == nil {
 			return authorizer.DecisionDeny, "team checker not configured", err
 		}
-		ok, err := a.teams.InTeam(ctx, user, info.Identifier, !attr.IsReadOnly())
+		ok, err := a.Teams.InTeam(ctx, user, info.Identifier, !attr.IsReadOnly())
 		if err != nil {
 			return authorizer.DecisionDeny, "error fetching teams", err
 		}
@@ -94,7 +93,7 @@ func (a *authorizeFromName) Authorize(ctx context.Context, attr authorizer.Attri
 		}
 		return authorizer.DecisionDeny, "you are not a member of the referenced team", nil
 
-	case utils.UnknownResourceOwner:
+	case UnknownResourceOwner:
 		return authorizer.DecisionAllow, "", nil
 	}
 

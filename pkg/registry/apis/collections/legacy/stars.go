@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"math/rand"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -18,8 +17,8 @@ import (
 	"k8s.io/utils/ptr"
 
 	authlib "github.com/grafana/authlib/types"
+	collections "github.com/grafana/grafana/apps/collections/pkg/apis/collections/v1alpha1"
 	dashboardsV1 "github.com/grafana/grafana/apps/dashboard/pkg/apis/dashboard/v1beta1"
-	preferences "github.com/grafana/grafana/apps/preferences/pkg/apis/preferences/v1alpha1"
 	"github.com/grafana/grafana/pkg/apimachinery/identity"
 	"github.com/grafana/grafana/pkg/registry/apis/preferences/utils"
 	"github.com/grafana/grafana/pkg/services/apiserver/endpoints/request"
@@ -50,7 +49,7 @@ func NewDashboardStarsStorage(
 		users:          users,
 		namespacer:     namespacer,
 		sql:            sql,
-		tableConverter: preferences.StarsResourceInfo.TableConverter(),
+		tableConverter: collections.StarsResourceInfo.TableConverter(),
 	}
 }
 
@@ -63,7 +62,7 @@ type DashboardStarsStorage struct {
 }
 
 func (s *DashboardStarsStorage) New() runtime.Object {
-	return preferences.StarsKind().ZeroValue()
+	return collections.StarsKind().ZeroValue()
 }
 
 func (s *DashboardStarsStorage) Destroy() {}
@@ -73,11 +72,11 @@ func (s *DashboardStarsStorage) NamespaceScoped() bool {
 }
 
 func (s *DashboardStarsStorage) GetSingularName() string {
-	return strings.ToLower(preferences.StarsKind().Kind())
+	return strings.ToLower(collections.StarsKind().Kind())
 }
 
 func (s *DashboardStarsStorage) NewList() runtime.Object {
-	return preferences.StarsKind().ZeroListValue()
+	return collections.StarsKind().ZeroListValue()
 }
 
 func (s *DashboardStarsStorage) ConvertToTable(ctx context.Context, object runtime.Object, tableOptions runtime.Object) (*metav1.Table, error) {
@@ -104,18 +103,14 @@ func (s *DashboardStarsStorage) List(ctx context.Context, options *internalversi
 		user = "" // can see everything
 	}
 
-	list := &preferences.StarsList{}
+	list := &collections.StarsList{}
 	found, rv, err := s.sql.getDashboardStars(ctx, ns.OrgID, user)
-	if err != nil {
-		return nil, err
-	}
-	history, err := s.sql.getHistoryStars(ctx, ns.OrgID, "")
 	if err != nil {
 		return nil, err
 	}
 	for _, v := range found {
 		list.Items = append(list.Items,
-			asStarsResource(s.namespacer(v.OrgID), &v, history[v.UserUID]))
+			asStarsResource(s.namespacer(v.OrgID), &v))
 	}
 	if rv > 0 {
 		list.ResourceVersion = strconv.FormatInt(rv, 10)
@@ -149,19 +144,14 @@ func (s *DashboardStarsStorage) Get(ctx context.Context, name string, options *m
 		return nil, err
 	}
 
-	history, err := s.sql.getHistoryStars(ctx, ns.OrgID, owner.Identifier)
-	if err != nil {
-		return nil, err
-	}
-
 	if len(found) == 0 || len(found[0].Dashboards) == 0 {
-		return nil, apiserrors.NewNotFound(preferences.StarsResourceInfo.GroupResource(), name)
+		return nil, apiserrors.NewNotFound(collections.StarsResourceInfo.GroupResource(), name)
 	}
-	obj := asStarsResource(ns.Value, &found[0], history[owner.Identifier])
+	obj := asStarsResource(ns.Value, &found[0])
 	return &obj, nil
 }
 
-func getStars(stars *preferences.Stars, gk schema.GroupKind) []string {
+func getStars(stars *collections.Stars, gk schema.GroupKind) []string {
 	if stars == nil || len(stars.Spec.Resource) == 0 {
 		return []string{}
 	}
@@ -174,7 +164,7 @@ func getStars(stars *preferences.Stars, gk schema.GroupKind) []string {
 }
 
 // Create implements rest.Creater.
-func (s *DashboardStarsStorage) write(ctx context.Context, obj *preferences.Stars) (runtime.Object, error) {
+func (s *DashboardStarsStorage) write(ctx context.Context, obj *collections.Stars) (runtime.Object, error) {
 	ns, owner, err := getNamespaceAndOwner(ctx, obj.Name)
 	if err != nil {
 		return nil, err
@@ -193,7 +183,7 @@ func (s *DashboardStarsStorage) write(ctx context.Context, obj *preferences.Star
 	stars := getStars(obj, schema.GroupKind{Group: "dashboard.grafana.app", Kind: "Dashboard"})
 	if len(stars) == 0 {
 		err = s.stars.DeleteByUser(ctx, user.ID)
-		return &preferences.Stars{ObjectMeta: metav1.ObjectMeta{
+		return &collections.Stars{ObjectMeta: metav1.ObjectMeta{
 			Name:              obj.Name,
 			Namespace:         obj.Namespace,
 			DeletionTimestamp: ptr.To(metav1.Now()),
@@ -245,31 +235,6 @@ func (s *DashboardStarsStorage) write(ctx context.Context, obj *preferences.Star
 		changed = true
 	}
 
-	// Apply history stars
-	stars = getStars(obj, schema.GroupKind{Group: "history.grafana.app", Kind: "Query"})
-	res, err := s.sql.getHistoryStars(ctx, user.OrgID, user.UID)
-	if err != nil {
-		return nil, err
-	}
-	history := res[user.UID]
-	if !slices.Equal(stars, history) {
-		changed = true
-		if len(stars) == 0 {
-			err = s.sql.removeHistoryStar(ctx, user, nil)
-			if err != nil {
-				return nil, err
-			}
-		} else {
-			added, removed, _ := preferences.Changes(history, stars)
-			if len(removed) > 0 {
-				_ = s.sql.removeHistoryStar(ctx, user, nil)
-			}
-			for _, v := range added {
-				_ = s.sql.addHistoryStar(ctx, user, v) // one at a time so duplicates do not fail everything
-			}
-		}
-	}
-
 	if changed {
 		return s.Get(ctx, obj.Name, &metav1.GetOptions{})
 	}
@@ -278,7 +243,7 @@ func (s *DashboardStarsStorage) write(ctx context.Context, obj *preferences.Star
 
 // Create implements rest.Creater.
 func (s *DashboardStarsStorage) Create(ctx context.Context, obj runtime.Object, createValidation rest.ValidateObjectFunc, options *metav1.CreateOptions) (runtime.Object, error) {
-	stars, ok := obj.(*preferences.Stars)
+	stars, ok := obj.(*collections.Stars)
 	if !ok {
 		return nil, fmt.Errorf("expected stars object")
 	}
@@ -298,7 +263,7 @@ func (s *DashboardStarsStorage) Update(ctx context.Context, name string, objInfo
 		return nil, false, err
 	}
 
-	stars, ok := obj.(*preferences.Stars)
+	stars, ok := obj.(*collections.Stars)
 	if !ok {
 		return nil, false, fmt.Errorf("expected stars object")
 	}
@@ -309,7 +274,7 @@ func (s *DashboardStarsStorage) Update(ctx context.Context, name string, objInfo
 
 // Delete implements rest.GracefulDeleter.
 func (s *DashboardStarsStorage) Delete(ctx context.Context, name string, deleteValidation rest.ValidateObjectFunc, options *metav1.DeleteOptions) (runtime.Object, bool, error) {
-	obj, err := s.write(ctx, &preferences.Stars{ObjectMeta: metav1.ObjectMeta{Name: name}})
+	obj, err := s.write(ctx, &collections.Stars{ObjectMeta: metav1.ObjectMeta{Name: name}})
 	if err != nil {
 		return nil, false, err
 	}
@@ -321,28 +286,21 @@ func (s *DashboardStarsStorage) DeleteCollection(ctx context.Context, deleteVali
 	return nil, fmt.Errorf("not implemented yet")
 }
 
-func asStarsResource(ns string, v *dashboardStars, history []string) preferences.Stars {
-	stars := preferences.Stars{
+func asStarsResource(ns string, v *dashboardStars) collections.Stars {
+	stars := collections.Stars{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:              fmt.Sprintf("user-%s", v.UserUID),
 			Namespace:         ns,
 			ResourceVersion:   strconv.FormatInt(v.Last, 10),
 			CreationTimestamp: metav1.NewTime(time.UnixMilli(v.First)),
 		},
-		Spec: preferences.StarsSpec{
-			Resource: []preferences.StarsResource{{
+		Spec: collections.StarsSpec{
+			Resource: []collections.StarsResource{{
 				Group: dashboardsV1.APIGroup,
 				Kind:  "Dashboard",
 				Names: v.Dashboards,
 			}},
 		},
-	}
-	if len(history) > 0 {
-		stars.Spec.Resource = append(stars.Spec.Resource, preferences.StarsResource{
-			Group: "history.grafana.app",
-			Kind:  "Query",
-			Names: history,
-		})
 	}
 	stars.Spec.Normalize()
 	return stars

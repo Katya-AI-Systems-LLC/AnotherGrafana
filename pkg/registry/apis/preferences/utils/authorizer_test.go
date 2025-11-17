@@ -1,4 +1,4 @@
-package preferences
+package utils
 
 import (
 	"context"
@@ -11,7 +11,6 @@ import (
 
 	"github.com/grafana/authlib/authn"
 	"github.com/grafana/grafana/pkg/apimachinery/identity"
-	"github.com/grafana/grafana/pkg/registry/apis/preferences/utils"
 )
 
 type expect struct {
@@ -41,14 +40,14 @@ func TestAuthorizer_Authorize(t *testing.T) {
 
 	tests := []struct {
 		name     string
-		teams    func(t *testing.T) utils.TeamService
-		resource map[string][]utils.ResourceOwner
+		teams    func(t *testing.T) TeamService
+		resource map[string][]ResourceOwner
 		check    []testCase
 	}{
 		{
 			name: "stars",
-			resource: map[string][]utils.ResourceOwner{
-				"stars": {utils.UserResourceOwner},
+			resource: map[string][]ResourceOwner{
+				"stars": {UserResourceOwner},
 			},
 			check: []testCase{{
 				name: "matches user",
@@ -80,9 +79,9 @@ func TestAuthorizer_Authorize(t *testing.T) {
 			}},
 		}, {
 			name: "fast path",
-			resource: map[string][]utils.ResourceOwner{
-				"stars":       {utils.UserResourceOwner},
-				"preferences": {utils.TeamResourceOwner},
+			resource: map[string][]ResourceOwner{
+				"stars":       {UserResourceOwner},
+				"preferences": {TeamResourceOwner},
 			},
 			check: []testCase{{
 				name:  "missing user",
@@ -185,8 +184,8 @@ func TestAuthorizer_Authorize(t *testing.T) {
 			}},
 		}, {
 			name: "unknown owner",
-			resource: map[string][]utils.ResourceOwner{
-				"stars": {utils.UnknownResourceOwner},
+			resource: map[string][]ResourceOwner{
+				"stars": {UnknownResourceOwner},
 			},
 			check: []testCase{{
 				name: "get",
@@ -204,8 +203,8 @@ func TestAuthorizer_Authorize(t *testing.T) {
 			}},
 		}, {
 			name: "namespace",
-			resource: map[string][]utils.ResourceOwner{
-				"ns": {utils.NamespaceResourceOwner},
+			resource: map[string][]ResourceOwner{
+				"ns": {NamespaceResourceOwner},
 			},
 			check: []testCase{{
 				name: "readonly",
@@ -258,16 +257,16 @@ func TestAuthorizer_Authorize(t *testing.T) {
 			}},
 		}, {
 			name: "preferences teams",
-			teams: func(t *testing.T) utils.TeamService {
-				teams := utils.NewMockTeamService(t)
+			teams: func(t *testing.T) TeamService {
+				teams := NewMockTeamService(t)
 				teams.On("InTeam", mock.Anything, userABC, "xyz", false).Return(true, nil)
 				teams.On("InTeam", mock.Anything, userABC, "456", false).Return(false, nil)
 				teams.On("InTeam", mock.Anything, userABC, "XXX", false).Return(true, fmt.Errorf("error from team"))
 				return teams
 			},
-			resource: map[string][]utils.ResourceOwner{
+			resource: map[string][]ResourceOwner{
 				"preferences": {
-					utils.TeamResourceOwner,
+					TeamResourceOwner,
 				},
 			},
 			check: []testCase{{
@@ -318,11 +317,11 @@ func TestAuthorizer_Authorize(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			authz := &authorizeFromName{
-				resource: tt.resource,
+			authz := &AuthorizeFromName{
+				Resource: tt.resource,
 			}
 			if tt.teams != nil {
-				authz.teams = tt.teams(t)
+				authz.Teams = tt.teams(t)
 			}
 			for _, check := range tt.check {
 				t.Run(check.name, func(t *testing.T) {

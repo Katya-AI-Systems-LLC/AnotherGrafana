@@ -1,4 +1,4 @@
-package preferences
+package collections
 
 import (
 	"testing"
@@ -16,7 +16,7 @@ func TestStarsWrite(t *testing.T) {
 			err    string
 		}{{
 			name:   "normal",
-			url:    "http://localhost:3000/apis/preferences.grafana.app/v1alpha1/namespaces/default/stars/user-abc/write/dashboard.grafana.app/Dashboard/000000127",
+			url:    "http://localhost:3000/apis/collections.grafana.app/v1alpha1/namespaces/default/stars/user-abc/write/dashboard.grafana.app/Dashboard/000000127",
 			prefix: "/user-abc/write",
 			item: starItem{
 				group: "dashboard.grafana.app",
@@ -25,12 +25,12 @@ func TestStarsWrite(t *testing.T) {
 			},
 		}, {
 			name:   "prefix not found",
-			url:    "http://localhost:3000/apis/preferences.grafana.app/v1alpha1/namespaces/default/stars/user-abc/write/dashboard.grafana.app/Dashboard/000000127",
+			url:    "http://localhost:3000/apis/collections.grafana.app/v1alpha1/namespaces/default/stars/user-abc/write/dashboard.grafana.app/Dashboard/000000127",
 			prefix: "/something/write",
 			err:    "invalid request path",
 		}, {
 			name:   "missing three parts",
-			url:    "http://localhost:3000/apis/preferences.grafana.app/v1alpha1/namespaces/default/stars/user-abc/write/dashboard.grafana.app/000000127",
+			url:    "http://localhost:3000/apis/collections.grafana.app/v1alpha1/namespaces/default/stars/user-abc/write/dashboard.grafana.app/000000127",
 			prefix: "/user-abc/write",
 			err:    "expected {group}/{kind}/{id}",
 		}}

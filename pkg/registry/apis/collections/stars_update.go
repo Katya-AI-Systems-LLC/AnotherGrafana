@@ -1,4 +1,4 @@
-package preferences
+package collections
 
 import (
 	"context"
@@ -11,7 +11,7 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apiserver/pkg/registry/rest"
 
-	preferences "github.com/grafana/grafana/apps/preferences/pkg/apis/preferences/v1alpha1"
+	collections "github.com/grafana/grafana/apps/collections/pkg/apis/collections/v1alpha1"
 	"github.com/grafana/grafana/pkg/apimachinery/identity"
 	grafanarest "github.com/grafana/grafana/pkg/apiserver/rest"
 	"github.com/grafana/grafana/pkg/registry/apis/preferences/utils"
@@ -33,7 +33,7 @@ var (
 )
 
 func (r *starsREST) New() runtime.Object {
-	return &preferences.Stars{}
+	return &collections.Stars{}
 }
 
 func (r *starsREST) Destroy() {}
@@ -47,7 +47,7 @@ func (r *starsREST) ProducesMIMETypes(verb string) []string {
 }
 
 func (r *starsREST) ProducesObject(verb string) interface{} {
-	return &preferences.Stars{}
+	return &collections.Stars{}
 }
 
 func (r *starsREST) NewConnectOptions() (runtime.Object, bool, string) {
@@ -81,7 +81,7 @@ func (r *starsREST) Connect(ctx context.Context, name string, _ runtime.Object, 
 		case "PUT":
 			remove = false
 		default:
-			responder.Error(apierrors.NewMethodNotSupported(preferences.PreferencesResourceInfo.GroupResource(), req.Method))
+			responder.Error(apierrors.NewMethodNotSupported(collections.StarsResourceInfo.GroupResource(), req.Method))
 			return
 		}
 
@@ -94,7 +94,7 @@ func (r *starsREST) Connect(ctx context.Context, name string, _ runtime.Object, 
 					})
 					return
 				}
-				current = &preferences.Stars{
+				current = &collections.Stars{
 					ObjectMeta: v1.ObjectMeta{
 						Name:      name,
 						Namespace: user.GetNamespace(),
@@ -103,7 +103,7 @@ func (r *starsREST) Connect(ctx context.Context, name string, _ runtime.Object, 
 			}
 		}
 
-		obj, ok := current.(*preferences.Stars)
+		obj, ok := current.(*collections.Stars)
 		if !ok {
 			responder.Error(fmt.Errorf("expected stars object"))
 			return
