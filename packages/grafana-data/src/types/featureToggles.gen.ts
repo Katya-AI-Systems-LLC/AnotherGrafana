@@ -234,6 +234,10 @@ export interface FeatureToggles {
   */
   externalServiceAccounts?: boolean;
   /**
+  * Enables creating alert rules from a panel using a drawer UI
+  */
+  createAlertRuleFromPanel?: boolean;
+  /**
   * Enables native HTTP Histograms
   */
   enableNativeHTTPHistogram?: boolean;
